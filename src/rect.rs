@@ -102,15 +102,51 @@ impl Rect {
 
     pub fn draw_line(&self, mut stdout: &Stdout, direction: Direction, relative_coord: u16) -> io::Result<()> {
         let size = terminal::size()?;
+        let (corrected_width, corrected_height) = (self.width - 1, self.height - 1);
 
         match direction {
             Direction::Horizontal => {
-                
+                if self.rect_bounded_move_unbordered(stdout, &size, self.x, self.y + relative_coord + 1)? {
+                    stdout.queue(style::Print("├"))?;
+                }
+
+                for x in self.x + 1 .. self.x + corrected_width {
+                    if self.rect_bounded_move_unbordered(stdout, &size, x, self.y + relative_coord + 1)? {
+                        stdout.queue(style::Print("─"))?;
+                    }
+                }
+
+                if self.rect_bounded_move_unbordered(stdout, &size, self.x + corrected_width, self.y + relative_coord + 1)? {
+                    stdout.queue(style::Print("┤"))?;
+                }
             },
             Direction::Vertical => {
-                
+                if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, self.y)? {
+                    stdout.queue(style::Print("┬"))?;
+                }
+
+                for y in self.y + 1 .. self.y + corrected_height {
+                    if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, y)? {
+                        stdout.queue(style::Print("│"))?;
+                    }
+                }
+
+                if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, self.y + corrected_height)? {
+                    stdout.queue(style::Print("┴"))?;
+                }
             },
         }
+
+        Ok(())
+    }
+
+    pub fn draw_intersection(&self, mut stdout: &Stdout, relative_x: u16, relative_y: u16) -> io::Result<()> {
+        let size = terminal::size()?;
+
+        if self.rect_bounded_move_unpadded(stdout, &size, relative_x, relative_y)? {
+            stdout.queue(style::Print("┼"))?;
+            panic!();
+        };
 
         Ok(())
     }
@@ -147,6 +183,52 @@ impl Rect {
         };
 
         let ending_x = self.x + self.width - 1 + match self.padding {
+            Padding::All(p) => p,
+            Padding::Split(px, _) => px,
+            Padding::Sides { top: _, bottom: _, left: _, right: pr } => pr,
+        };
+
+        for x in starting_x..ending_x {
+            if self.rect_bounded_move(stdout, &size, x, y)? {
+                stdout.queue(style::Print(" ".on(bg)))?;
+            };
+        }
+
+        Ok(())
+    }
+
+    pub fn highlight_row_between(&self, mut stdout: &Stdout, relative_row: u16, cols: (u16, u16), bg: Color) -> io::Result<()> {
+        let size = terminal::size()?;
+
+        let y = self.y + relative_row + 1;
+        let starting_x = self.x + 1 + cols.0;
+        let ending_x = self.x + self.width - 1 - cols.1;
+
+        for x in starting_x..ending_x {
+            if self.rect_bounded_move_unpadded(stdout, &size, x, y)? {
+                stdout.queue(style::Print(" ".on(bg)))?;
+            };
+        }
+
+        Ok(())
+    }
+
+    pub fn highlight_row_padded_between(&self, mut stdout: &Stdout, relative_row: u16, cols: (u16, u16), bg: Color) -> io::Result<()> {
+        let size = terminal::size()?;
+
+        let y = self.y + relative_row + 1 + match self.padding {
+            Padding::All(p) => p,
+            Padding::Split(_, py) => py,
+            Padding::Sides { top: pt, bottom: _, left: _, right: _ } => pt,
+        };
+
+        let starting_x = self.x + 1 + cols.0 + match self.padding {
+            Padding::All(p) => p,
+            Padding::Split(px, _) => px,
+            Padding::Sides { top: _, bottom: _, left: pl, right: _ } => pl,
+        };
+
+        let ending_x = self.x + self.width - 1 - cols.1 + match self.padding {
             Padding::All(p) => p,
             Padding::Split(px, _) => px,
             Padding::Sides { top: _, bottom: _, left: _, right: pr } => pr,
