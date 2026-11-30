@@ -3,7 +3,7 @@ mod rect;
 mod ui;
 mod app;
 mod network;
-mod macros;
+mod sub;
 
 use crate::{
     setup::{setup_terminal, setup_styles, setup_networks, CleanUp},

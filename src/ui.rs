@@ -1,7 +1,7 @@
 use crate::{
     rect::{BorderStyle, Padding, Direction, Rect},
     app::{App, Menu},
-    sub,
+    sub::sub,
 };
 
 use std::io::{self, Stdout, Write};
@@ -47,11 +47,11 @@ pub fn draw_screen(mut stdout: &Stdout, app: &mut App) -> io::Result<()> {
     let size = terminal::size()?;
     stdout.queue(terminal::Clear(terminal::ClearType::All))?;
 
-    let main_rect = Rect::from_corner_coords((1, 0), (sub!(size.0, 1), sub!(size.1, 2)), Padding::Sides { top: 0, bottom: 0, left: 0, right: 1 }, BorderStyle::Rounded);
+    let main_rect = Rect::from_corner_coords((1, 0), (sub(size.0, 1), sub(size.1, 2)), Padding::Sides { top: 0, bottom: 0, left: 0, right: 1 }, BorderStyle::Rounded);
     app.num_visible_rows = main_rect.height - 4;
     main_rect.draw_border(stdout, BORDER_COLOR)?;
     main_rect.draw_line(stdout, Direction::Horizontal, 1, BORDER_COLOR)?;
-    main_rect.draw_line_between(stdout, Direction::Vertical, 4, (2, sub!(main_rect.height, 2)), BORDER_COLOR)?;
+    main_rect.draw_line_between(stdout, Direction::Vertical, 4, (2, sub(main_rect.height, 2)), BORDER_COLOR)?;
     main_rect.draw_text(stdout, "Available Networks", 7, 0, Some(HEADER_COLOR), None)?;
 
     let screen = Rect::screen()?;
@@ -63,7 +63,7 @@ pub fn draw_screen(mut stdout: &Stdout, app: &mut App) -> io::Result<()> {
 
     draw_networks(stdout, main_rect, app)?;
 
-    let helper_rect = Rect::from_corner_coords((1, sub!(size.1, 1)), (sub!(size.0, 1), sub!(size.1, 1)), Padding::Split(1, 0), BorderStyle::Rounded);
+    let helper_rect = Rect::from_corner_coords((1, sub(size.1, 1)), (sub(size.0, 1), sub(size.1, 1)), Padding::Split(1, 0), BorderStyle::Rounded);
     helper_rect.draw_centered_text_unbordered(stdout, "Help: <?>", 0, Some(HELPER_COLOR), None)?;
     match app.debug {
         Some(ref text) => {

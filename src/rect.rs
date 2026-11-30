@@ -1,6 +1,6 @@
 use std::io::{self, Stdout};
 
-use crate::sub;
+use crate::sub::sub;
 
 use crossterm::{
     style::{self, Color, Stylize},
@@ -51,7 +51,7 @@ impl Rect {
     }
 
     pub fn from_center(center: (u16, u16), width: u16, height: u16, padding: Padding, style: BorderStyle) -> Self {
-        Self::new(sub!(center.0, width / 2), sub!(center.1, height / 2), width, height, padding, style)
+        Self::new(sub(center.0, width / 2), sub(center.1, height / 2), width, height, padding, style)
     }
 
     pub fn screen() -> io::Result<Self> {
@@ -60,10 +60,10 @@ impl Rect {
     }
 
     pub fn get_center(&self) -> (u16, u16) {
-        (self.x + sub!(self.width, 1) / 2, self.y + sub!(self.height, 1) / 2)
+        (self.x + sub(self.width, 1) / 2, self.y + sub(self.height, 1) / 2)
     }
 
-    fn bounded_move(mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
+    fn screen_bounded_move(mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
         if x < size.0 && y < size.1 {
             stdout.queue(cursor::MoveTo(x, y))?;
             return Ok(true);
@@ -71,8 +71,8 @@ impl Rect {
         Ok(false)
     }
 
-    fn rect_bounded_move(&self, mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
-        let (corrected_width, corrected_height) = (sub!(self.width, 1), sub!(self.height, 1));
+    fn bounded_move(&self, mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
+        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
 
         let on_screen = x > 0 && x < size.0 && y > 0 && y < size.1;
         let inside_rect = match self.padding {
@@ -88,8 +88,8 @@ impl Rect {
         Ok(false)
     }
 
-    fn rect_bounded_move_unpadded(&self, mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
-        let (corrected_width, corrected_height) = (sub!(self.width, 1), sub!(self.height, 1));
+    fn bounded_move_unpadded(&self, mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
+        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
 
         let on_screen = x > 0 && x < size.0 && y > 0 && y < size.1;
         let inside_rect = x > self.x && x < self.x + corrected_width && y > self.y && y < self.y + corrected_height;
@@ -101,8 +101,8 @@ impl Rect {
         Ok(false)
     }
 
-    fn rect_bounded_move_unbordered(&self, mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
-        let (corrected_width, corrected_height) = (sub!(self.width, 1), sub!(self.height, 1));
+    fn bounded_move_unbordered(&self, mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
+        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
 
         let on_screen = x < size.0 && y < size.1;
         let inside_rect = x >= self.x && x <= self.x + corrected_width && y >= self.y && y <= self.y + corrected_height;
@@ -116,36 +116,36 @@ impl Rect {
 
     pub fn draw_line(&self, mut stdout: &Stdout, direction: Direction, relative_coord: u16, color: Color) -> io::Result<()> {
         let size = terminal::size()?;
-        let (corrected_width, corrected_height) = (sub!(self.width, 1), sub!(self.height, 1));
+        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
 
         match direction {
             Direction::Horizontal => {
-                if self.rect_bounded_move_unbordered(stdout, &size, self.x, self.y + relative_coord + 1)? {
+                if self.bounded_move_unbordered(stdout, &size, self.x, self.y + relative_coord + 1)? {
                     stdout.queue(style::Print("├".with(color)))?;
                 }
 
                 for x in self.x + 1 .. self.x + corrected_width {
-                    if self.rect_bounded_move_unbordered(stdout, &size, x, self.y + relative_coord + 1)? {
+                    if self.bounded_move_unbordered(stdout, &size, x, self.y + relative_coord + 1)? {
                         stdout.queue(style::Print("─".with(color)))?;
                     }
                 }
 
-                if self.rect_bounded_move_unbordered(stdout, &size, self.x + corrected_width, self.y + relative_coord + 1)? {
+                if self.bounded_move_unbordered(stdout, &size, self.x + corrected_width, self.y + relative_coord + 1)? {
                     stdout.queue(style::Print("┤".with(color)))?;
                 }
             },
             Direction::Vertical => {
-                if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, self.y)? {
+                if self.bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, self.y)? {
                     stdout.queue(style::Print("┬".with(color)))?;
                 }
 
                 for y in self.y + 1 .. self.y + corrected_height {
-                    if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, y)? {
+                    if self.bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, y)? {
                         stdout.queue(style::Print("│".with(color)))?;
                     }
                 }
 
-                if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, self.y + corrected_height)? {
+                if self.bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, self.y + corrected_height)? {
                     stdout.queue(style::Print("┴".with(color)))?;
                 }
             },
@@ -159,32 +159,32 @@ impl Rect {
 
         match direction {
             Direction::Horizontal => {
-                if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_bounds.0, self.y + relative_coord + 1)? {
+                if self.bounded_move_unbordered(stdout, &size, self.x + relative_bounds.0, self.y + relative_coord + 1)? {
                     stdout.queue(style::Print("├".with(color)))?;
                 }
 
                 for x in self.x + relative_bounds.0 + 1 .. self.x + relative_bounds.1 + 1 {
-                    if self.rect_bounded_move_unbordered(stdout, &size, x, self.y + relative_coord + 1)? {
+                    if self.bounded_move_unbordered(stdout, &size, x, self.y + relative_coord + 1)? {
                         stdout.queue(style::Print("─".with(color)))?;
                     }
                 }
 
-                if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_bounds.1 + 1, self.y + relative_coord + 1)? {
+                if self.bounded_move_unbordered(stdout, &size, self.x + relative_bounds.1 + 1, self.y + relative_coord + 1)? {
                     stdout.queue(style::Print("┤".with(color)))?;
                 }
             },
             Direction::Vertical => {
-                if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, self.y + relative_bounds.0)? {
+                if self.bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, self.y + relative_bounds.0)? {
                     stdout.queue(style::Print("┬".with(color)))?;
                 }
 
                 for y in self.y + relative_bounds.0 + 1 .. self.y + relative_bounds.1 + 1 {
-                    if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, y)? {
+                    if self.bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, y)? {
                         stdout.queue(style::Print("│".with(color)))?;
                     }
                 }
 
-                if self.rect_bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, self.y + relative_bounds.1 + 1)? {
+                if self.bounded_move_unbordered(stdout, &size, self.x + relative_coord + 1, self.y + relative_bounds.1 + 1)? {
                     stdout.queue(style::Print("┴".with(color)))?;
                 }
             },
@@ -196,7 +196,7 @@ impl Rect {
     pub fn draw_intersection(&self, mut stdout: &Stdout, relative_x: u16, relative_y: u16, color: Color) -> io::Result<()> {
         let size = terminal::size()?;
 
-        if self.rect_bounded_move_unpadded(stdout, &size, self.x + relative_x + 1, self.y + relative_y + 1)? {
+        if self.bounded_move_unpadded(stdout, &size, self.x + relative_x + 1, self.y + relative_y + 1)? {
             stdout.queue(style::Print("┼".with(color)))?;
         };
 
@@ -205,11 +205,11 @@ impl Rect {
 
     pub fn fill_unpadded(&self, mut stdout: &Stdout, bg: Option<Color>) -> io::Result<()> {
         let size = terminal::size()?;
-        let (corrected_width, corrected_height) = (sub!(self.width, 1), sub!(self.height, 1));
+        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
 
         for x in self.x + 1 .. self.x + corrected_width {
             for y in self.y + 1 .. self.y + corrected_height {
-                if self.rect_bounded_move_unpadded(stdout, &size, x, y)? {
+                if self.bounded_move_unpadded(stdout, &size, x, y)? {
                     match bg {
                         Some(bg) => {
                             stdout.queue(style::Print(" ".on(bg)))?;
@@ -230,7 +230,7 @@ impl Rect {
 
         for x in self.x .. self.x + self.width {
             for y in self.y .. self.y + self.height {
-                if self.rect_bounded_move_unbordered(stdout, &size, x, y)? {
+                if self.bounded_move_unbordered(stdout, &size, x, y)? {
                     match bg {
                         Some(bg) => {
                             stdout.queue(style::Print(" ".on(bg)))?;
@@ -248,14 +248,14 @@ impl Rect {
 
     pub fn highlight_row(&self, mut stdout: &Stdout, relative_row: u16, bg: Color) -> io::Result<()> {
         let size = terminal::size()?;
-        let corrected_width = sub!(self.width, 1);
+        let corrected_width = sub(self.width, 1);
 
         let y = self.y + relative_row + 1;
         let starting_x = self.x + 1;
         let ending_x = self.x + corrected_width;
 
         for x in starting_x..ending_x {
-            if self.rect_bounded_move_unpadded(stdout, &size, x, y)? {
+            if self.bounded_move_unpadded(stdout, &size, x, y)? {
                 stdout.queue(style::Print(" ".on(bg)))?;
             };
         }
@@ -265,7 +265,7 @@ impl Rect {
 
     pub fn highlight_row_padded(&self, mut stdout: &Stdout, relative_row: u16, bg: Color) -> io::Result<()> {
         let size = terminal::size()?;
-        let corrected_width = sub!(self.width, 1);
+        let corrected_width = sub(self.width, 1);
 
         let y = self.y + relative_row + 1 + match self.padding {
             Padding::All(p) => p,
@@ -286,7 +286,7 @@ impl Rect {
         };
 
         for x in starting_x..ending_x {
-            if self.rect_bounded_move(stdout, &size, x, y)? {
+            if self.bounded_move(stdout, &size, x, y)? {
                 stdout.queue(style::Print(" ".on(bg)))?;
             };
         }
@@ -302,7 +302,7 @@ impl Rect {
         let ending_x = self.x + cols.1 + 1;
 
         for x in starting_x..ending_x {
-            if self.rect_bounded_move_unpadded(stdout, &size, x, y)? {
+            if self.bounded_move_unpadded(stdout, &size, x, y)? {
                 stdout.queue(style::Print(" ".on(bg)))?;
             };
         }
@@ -332,7 +332,7 @@ impl Rect {
         };
 
         for x in starting_x..ending_x {
-            if self.rect_bounded_move(stdout, &size, x, y)? {
+            if self.bounded_move(stdout, &size, x, y)? {
                 stdout.queue(style::Print(" ".on(bg)))?;
             };
         }
@@ -358,7 +358,7 @@ impl Rect {
 
         for i in 0..self.width {
             if let Some(char) = chars.get(i as usize) {
-                if self.rect_bounded_move(stdout, &size, padded_x + i, padded_y)? {
+                if self.bounded_move(stdout, &size, padded_x + i, padded_y)? {
                     match fg {
                         Some(fg) => match bg {
                             Some(bg) => stdout.queue(style::Print(char.with(fg).on(bg)))?,
@@ -392,7 +392,7 @@ impl Rect {
 
         for i in 0..self.width {
             if let Some(char) = chars.get(i as usize) {
-                if self.rect_bounded_move_unpadded(stdout, &size, x + i, y)? {
+                if self.bounded_move_unpadded(stdout, &size, x + i, y)? {
                     match fg {
                         Some(fg) => match bg {
                             Some(bg) => stdout.queue(style::Print(char.with(fg).on(bg)))?,
@@ -425,7 +425,7 @@ impl Rect {
 
         for i in 0..self.width {
             if let Some(char) = chars.get(i as usize) {
-                if self.rect_bounded_move_unbordered(stdout, &size, x + i, y)? {
+                if self.bounded_move_unbordered(stdout, &size, x + i, y)? {
                     match fg {
                         Some(fg) => match bg {
                             Some(bg) => stdout.queue(style::Print(char.with(fg).on(bg)))?,
@@ -455,11 +455,11 @@ impl Rect {
         let chars: Vec<char> = text.chars().collect();
         let length = chars.len() as u16;
 
-        let (x, y) = (self.x + sub!(self.width, length) / 2, self.y + relative_y + 1);
+        let (x, y) = (self.x + sub(self.width, length) / 2, self.y + relative_y + 1);
 
         for i in 0..self.width {
             if let Some(char) = chars.get(i as usize) {
-                if self.rect_bounded_move(stdout, &size, x + i, y)? {
+                if self.bounded_move(stdout, &size, x + i, y)? {
                     match fg {
                         Some(fg) => match bg {
                             Some(bg) => stdout.queue(style::Print(char.with(fg).on(bg)))?,
@@ -493,7 +493,7 @@ impl Rect {
 
         for i in 0..self.width {
             if let Some(char) = chars.get(i as usize) {
-                if self.rect_bounded_move_unbordered(stdout, &size, x + i, y)? {
+                if self.bounded_move_unbordered(stdout, &size, x + i, y)? {
                     match fg {
                         Some(fg) => match bg {
                             Some(bg) => stdout.queue(style::Print(char.with(fg).on(bg)))?,
@@ -520,9 +520,9 @@ impl Rect {
             return Ok(());
         }
 
-        let (corrected_width, corrected_height) = (sub!(self.width, 1), sub!(self.height, 1));
+        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
 
-        if Self::bounded_move(stdout, &size, self.x, self.y)? {
+        if Self::screen_bounded_move(stdout, &size, self.x, self.y)? {
             match self.style {
                 BorderStyle::Plain => stdout.queue(style::Print("┌".with(color)))?,
                 BorderStyle::Rounded => stdout.queue(style::Print("╭".with(color)))?,
@@ -531,21 +531,21 @@ impl Rect {
 
         // draw top
         for offset_x in 1..corrected_width {
-            if !Self::bounded_move(stdout, &size, self.x + offset_x, self.y)? {
+            if !Self::screen_bounded_move(stdout, &size, self.x + offset_x, self.y)? {
                 break;
             } else {
                 stdout.queue(style::Print("─".with(color)))?;
             }
         }
 
-        if Self::bounded_move(stdout, &size, self.x + corrected_width, self.y)? {
+        if Self::screen_bounded_move(stdout, &size, self.x + corrected_width, self.y)? {
             match self.style {
                 BorderStyle::Plain => stdout.queue(style::Print("┐".with(color)))?,
                 BorderStyle::Rounded => stdout.queue(style::Print("╮".with(color)))?,
             };
         }
 
-        if Self::bounded_move(stdout, &size, self.x, self.y + corrected_height)? {
+        if Self::screen_bounded_move(stdout, &size, self.x, self.y + corrected_height)? {
             match self.style {
                 BorderStyle::Plain => stdout.queue(style::Print("└".with(color)))?,
                 BorderStyle::Rounded => stdout.queue(style::Print("╰".with(color)))?,
@@ -554,13 +554,13 @@ impl Rect {
 
         // draw bottom
         for offset_x in 1..corrected_width {
-            if !Self::bounded_move(stdout, &size, self.x + offset_x, self.y + corrected_height)? {
+            if !Self::screen_bounded_move(stdout, &size, self.x + offset_x, self.y + corrected_height)? {
                 break;
             }
             stdout.queue(style::Print("─".with(color)))?;
         }
 
-        if Self::bounded_move(stdout, &size, self.x + corrected_width, self.y + corrected_height)? {
+        if Self::screen_bounded_move(stdout, &size, self.x + corrected_width, self.y + corrected_height)? {
             match self.style {
                 BorderStyle::Plain => stdout.queue(style::Print("┘".with(color)))?,
                 BorderStyle::Rounded => stdout.queue(style::Print("╯".with(color)))?,
@@ -570,7 +570,7 @@ impl Rect {
 
         // draw left
         for offset_y in 1..corrected_height {
-            if !Self::bounded_move(stdout, &size, self.x, self.y + offset_y)? {
+            if !Self::screen_bounded_move(stdout, &size, self.x, self.y + offset_y)? {
                 break;
             }
             stdout.queue(style::Print("│".with(color)))?;
@@ -578,7 +578,7 @@ impl Rect {
 
         // draw right
         for offset_y in 1..corrected_height {
-            if !Self::bounded_move(stdout, &size, self.x + corrected_width, self.y + offset_y)? {
+            if !Self::screen_bounded_move(stdout, &size, self.x + corrected_width, self.y + offset_y)? {
                 break;
             }
             stdout.queue(style::Print("│".with(color)))?;

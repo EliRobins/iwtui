@@ -77,7 +77,12 @@ pub fn get_connected(station: &str) -> Result<bool, Error> {
     let mut output_lines = output_string.lines().skip(4).map(str::to_string);
     output_lines.next();
     let connected_line = output_lines.next().ok_or(Error::ParseError)?;
-    let connected = words(&connected_line).skip(1).next() == Some("connected");
+    let connected = match words(&connected_line).skip(1).next() {
+        Some("connected") | Some("connecting") => {
+            true
+        },
+        _ => false,
+    };
     if connected {
         Ok(true)
     } else {
