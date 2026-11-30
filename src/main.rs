@@ -1,63 +1,48 @@
 mod setup;
 mod rect;
 mod ui;
+mod app;
+mod network;
+mod macros;
 
 use crate::{
-    setup::{setup_terminal, set_styles, CleanUp},
+    setup::{setup_terminal, setup_styles, setup_networks, CleanUp},
     ui::draw_screen,
+    app::{process_keypress, Action, App},
 };
 
-use std::{
-    time::Duration,
-    io,
-};
+use std::io;
 
-use crossterm::event::{self, poll, Event, KeyCode};
-
-const POLL_RATE: u64 = 16; // in milliseconds
-
-fn process_keypress(key_code: KeyCode) -> Option<Action> {
-    match key_code {
-        KeyCode::Char('q') | KeyCode::Esc => Some(Action::Quit),
-        KeyCode::Up => Some(Action::ToggleState),
-        _ => None,
-    }
-}
-
-enum Action {
-    Quit,
-    ToggleState,
-}
+use crossterm::event::{self, Event};
 
 fn main() -> io::Result<()> {
     let stdout = io::stdout();
     setup_terminal(&stdout)?;
-    set_styles(&stdout)?;
+    setup_styles(&stdout)?;
     let clean_up = CleanUp;
-    let mut state = false;
 
+    let mut app = App::new();
+    setup_networks(&mut app)?;
+
+    draw_screen(&stdout, &mut app)?;
     loop {
-        if poll(Duration::from_millis(POLL_RATE))? {
-            let event = event::read()?;
-            
-            match event {
-                Event::Key(key_event) => {
-                    if let Some(action) = process_keypress(key_event.code) {
-                        match action {
-                            Action::Quit => break,
-                            Action::ToggleState => state = !state,
-                        };
-                    }
-                },
-                Event::Mouse(_mouse_event) => {},
-                Event::Resize(_width, _height) => {},
-                _ => {},
-            }
-        } else {
-
-        };
-
-        draw_screen(&stdout, &state)?;
+        let event = event::read()?;
+        
+        match event {
+            Event::Key(key_event) => {
+                if let Some(action) = process_keypress(key_event.code, &mut app)? {
+                    match action {
+                        Action::Quit => break,
+                        _ => {},
+                    };
+                }
+                draw_screen(&stdout, &mut app)?;
+            },
+            Event::FocusGained | Event::Resize(_, _) => {
+                draw_screen(&stdout, &mut app)?;
+            },
+            _ => {},
+        }
     }
 
     drop(clean_up);

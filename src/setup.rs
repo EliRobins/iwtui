@@ -1,4 +1,9 @@
-use std::io::{self, Stdout};
+use std::io::{self, Stdout, ErrorKind};
+
+use crate::{
+    app::App,
+    network::{get_powered_stations, get_networks, get_connected},
+};
 
 use crossterm::{
     style::{SetForegroundColor, Color},
@@ -12,13 +17,23 @@ pub fn setup_terminal(mut stdout: &Stdout) -> io::Result<()> {
     Ok(())
 }
 
-pub fn set_styles(mut stdout: &Stdout) -> io::Result<()> {
-    stdout.execute(SetForegroundColor(Color::Rgb {
-        r: 255,
-        g: 255,
-        b: 255,
-    }))?;
+pub fn setup_styles(mut stdout: &Stdout) -> io::Result<()> {
+    stdout.execute(SetForegroundColor(Color::White))?;
     stdout.execute(terminal::Clear(terminal::ClearType::All))?;
+    Ok(())
+}
+
+pub fn setup_networks(app: &mut App) -> io::Result<()> {
+    app.station = get_powered_stations()
+        .map_err(|e| io::Error::new(ErrorKind::Other, e))?
+        .into_iter().next();
+    match app.station {
+        Some(ref station) => {
+            app.connected = get_connected(station).map_err(|e| io::Error::new(ErrorKind::Other, e))?;
+            app.networks = get_networks(station, app.connected).map_err(|e| io::Error::new(ErrorKind::Other, e))?;
+        },
+        None => {},
+    }
     Ok(())
 }
 
