@@ -1,139 +1,156 @@
 use crossterm::event::KeyCode;
 
-use std::io::{self, ErrorKind};
-
 use crate::{
-    network::{connect, disconnect, Error},
-    setup::{setup_networks},
+    network::ConnectionState,
+    command_manager::{CommandInput, CommandManager},
+    setup::setup_networks,
 };
 
-pub fn process_keypress(key_code: KeyCode, app: &mut App) -> io::Result<Option<Action>> {
-    Ok(match app.current_menu {
+fn sub(x: u16, y: u16) -> u16 {
+    x.checked_sub(y).unwrap_or(0)
+}
+
+pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
+    let mut should_quit = false;
+    let row_data = &mut app.row_data;
+    let thread_rows = &mut app.thread_rows;
+    let network_data = &mut app.command_manager.network_data;
+
+    match app.current_menu {
         Menu::Networks => {
             match key_code {
-                KeyCode::Char('q') | KeyCode::Esc => Some(Action::Quit),
+                KeyCode::Char('q') | KeyCode::Esc => should_quit = true,
                 KeyCode::Char('k') | KeyCode::Up => {
-                    if app.current_row > u16::MIN {
-                        if app.current_first_row == app.current_row {
-                            app.current_first_row -= 1
+                    if row_data.current_row > u16::MIN {
+                        if row_data.current_first_row == row_data.current_row {
+                            row_data.current_first_row -= 1;
                         }
-                        app.current_row -= 1;
+                        row_data.current_row -= 1;
                     }
-                    Some(Action::ScrollUp)
                 },
                 KeyCode::Char('j') | KeyCode::Down => {
-                    if app.current_row < u16::MAX && app.current_row < u16::checked_sub(app.networks.len() as u16, 1).unwrap_or(0) {
-                        if app.current_first_row + app.num_visible_rows == app.current_row + 1 {
-                            app.current_first_row += 1
+                    if row_data.current_row < u16::MAX && row_data.current_row < sub(network_data.networks.len() as u16, 1) {
+                        if row_data.current_first_row + row_data.num_visible_rows == row_data.current_row + 1 {
+                            row_data.current_first_row += 1;
                         }
-                        app.current_row += 1;
+                        row_data.current_row += 1;
                     }
-                    Some(Action::ScrollDown)
                 },
                 KeyCode::Enter => {
-                    match app.station {
-                        Some(ref station) => {
-                            if !app.connected || app.current_row != 0 { // checking if we're already connected to the highlighted network
-                                connect(station, app.networks.get(app.current_row as usize).ok_or(Error::InvalidArrayAccess).map_err(|e| io::Error::new(ErrorKind::Other, e))?).map_err(|e| io::Error::new(ErrorKind::Other, e))?;
-                                app.current_row = 0;
-                                app.current_first_row = 0;
+                    if let Some(connection_state) = network_data.connection_state {
+                        if network_data.networks.len() != 0 {
+                            if connection_state != ConnectionState::Connected || row_data.current_row != 0 { // checking if we're already connected to the highlighted network
+                                let network = network_data.networks[row_data.current_row as usize].clone();
+                                app.command_manager.enqueue_command(CommandInput::Connect(network), false);
                             } else {
-                                disconnect(station).map_err(|e| io::Error::new(ErrorKind::Other, e))?;
+                                app.command_manager.enqueue_command(CommandInput::Disconnect, false);
                             }
-
-                            setup_networks(app)?;
-                        },
-                        None => {},
+                        }
                     }
-                    Some(Action::Select)
                 },
                 KeyCode::Char('r') => {
-                    setup_networks(app)?;
-                    Some(Action::Refresh)
+                    setup_networks(&mut app.command_manager)
                 },
                 KeyCode::Char('?') => {
                     app.current_menu = Menu::Help;
-                    Some(Action::OpenHelp)
+                },
+                KeyCode::Char('o') => {
+                    app.current_menu = Menu::ThreadManager;
                 },
                 KeyCode::Char('d') => {
                     app.current_menu = Menu::PasswordPrompt(String::new());
-                    Some(Action::Select)
                 }
-                _ => None,
+                _ => {},
             }
         },
         Menu::Help => {
             match key_code {
                 KeyCode::Char('q') | KeyCode::Esc | KeyCode::Char('?') => {
                     app.current_menu = Menu::Networks;
-                    Some(Action::CloseHelp)
                 }
-                _ => None,
+                _ => {},
             }
+        },
+        Menu::ThreadManager => {
+            match key_code {
+                KeyCode::Char('q') | KeyCode::Esc | KeyCode::Char('o') => {
+                    app.current_menu = Menu::Networks;
+                }
+                KeyCode::Char('k') | KeyCode::Up => {
+                    if thread_rows.current_row > u16::MIN {
+                        if thread_rows.current_first_row == thread_rows.current_row {
+                            thread_rows.current_first_row -= 1;
+                        }
+                        thread_rows.current_row -= 1;
+                    }
+                },
+                KeyCode::Char('j') | KeyCode::Down => {
+                    if thread_rows.current_row < u16::MAX && thread_rows.current_row < sub(app.command_manager.get_thread_summary().len() as u16, 1) {
+                        if thread_rows.current_first_row + thread_rows.num_visible_rows == thread_rows.current_row + 1 {
+                            thread_rows.current_first_row += 1;
+                        }
+                        thread_rows.current_row += 1;
+                    }
+                },
+                KeyCode::Char('r') => {
+                    setup_networks(&mut app.command_manager)
+                },
+                _ => {},
+            }
+            
         },
         Menu::PasswordPrompt(ref mut password_text) => {
             match key_code {
                 KeyCode::Char('q') | KeyCode::Esc => {
                     app.current_menu = Menu::Networks;
-                    Some(Action::ClosePassword)
                 },
                 KeyCode::Char(char) => {
                     password_text.push(char);
                     app.debug = Some(password_text.clone());
-                    Some(Action::Type)
                 },
                 KeyCode::Backspace => {
                     password_text.pop();
                     app.debug = Some(password_text.clone());
-                    Some(Action::Delete)
                 }
-                _ => None,
+                _ => {},
             }
         },
-    })
+    };
+    should_quit
 }
 
-pub enum Action {
-    Quit,
-    ScrollUp,
-    ScrollDown,
-    Select,
-    Refresh,
-    OpenHelp,
-    CloseHelp,
-    ClosePassword,
-    Type,
-    Delete,
-}
-
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Menu {
     Networks,
     Help,
+    ThreadManager,
     PasswordPrompt(String),
 }
 
-pub struct App {
+
+#[derive(Default)]
+pub struct RowData {
     pub current_row: u16,
     pub current_first_row: u16,
     pub num_visible_rows: u16,
-    pub station: Option<String>,
-    pub networks: Vec<String>,
-    pub connected: bool,
+}
+
+pub struct App {
     pub debug: Option<String>,
     pub current_menu: Menu,
+    pub row_data: RowData, // can only meaningfully be used when self.command_manager.network_data.networks has some elements
+    pub thread_rows: RowData,
+    pub command_manager: CommandManager,
 }
 
 impl App {
     pub fn new() -> Self {
         Self {
-            current_row: 0,
-            current_first_row: 0,
-            num_visible_rows: 0,
-            station: None,
-            networks: Vec::new(),
-            connected: false,
             debug: None,
             current_menu: Menu::Networks,
+            row_data: RowData::default(),
+            thread_rows: RowData::default(),
+            command_manager: CommandManager::new(),
         }
     }
 }

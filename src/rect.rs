@@ -1,7 +1,5 @@
 use std::io::{self, Stdout};
 
-use crate::sub::sub;
-
 use crossterm::{
     style::{self, Color, Stylize},
     terminal, cursor, QueueableCommand,
@@ -38,6 +36,10 @@ pub struct Rect {
     pub height: u16,
     pub padding: Padding,
     pub style: BorderStyle,
+}
+
+fn sub(x: u16, y: u16) -> u16 {
+    x.checked_sub(y).unwrap_or(0)
 }
 
 #[allow(dead_code)]

@@ -1,14 +1,11 @@
-use std::io::{self, Stdout, ErrorKind};
-
-use crate::{
-    app::App,
-    network::{get_powered_stations, get_networks, get_connected},
-};
+use std::io::{self, Stdout};
 
 use crossterm::{
     style::{SetForegroundColor, Color},
     terminal, cursor, ExecutableCommand,
 };
+
+use crate::command_manager::{CommandManager, CommandInput};
 
 pub fn setup_terminal(mut stdout: &Stdout) -> io::Result<()> {
     terminal::enable_raw_mode()?;
@@ -23,21 +20,46 @@ pub fn setup_styles(mut stdout: &Stdout) -> io::Result<()> {
     Ok(())
 }
 
-pub fn setup_networks(app: &mut App) -> io::Result<()> {
-    app.station = get_powered_stations()
-        .map_err(|e| io::Error::new(ErrorKind::Other, e))?
-        .into_iter().next();
-    match app.station {
-        Some(ref station) => {
-            app.connected = get_connected(station).map_err(|e| io::Error::new(ErrorKind::Other, e))?;
-            app.networks = get_networks(station, app.connected).map_err(|e| io::Error::new(ErrorKind::Other, e))?;
-        },
-        None => {},
-    }
-    Ok(())
+pub fn setup_networks(command_manager: &mut CommandManager) {
+    command_manager.enqueue_command(CommandInput::GetStations, true);
+    command_manager.enqueue_command(CommandInput::GetConnectionState, true);
+    command_manager.enqueue_command(CommandInput::GetNetworks, true);
 }
 
-pub struct CleanUp;
+pub struct CleanUp {
+    debug: String
+}
+
+#[allow(dead_code)]
+impl CleanUp {
+    #[cfg(debug_assertions)]
+    pub const DEBUG: bool = true;
+    #[cfg(not(debug_assertions))]
+    pub const DEBUG: bool = false;
+
+    pub fn new() -> Self {
+        Self {
+            debug: String::new(),
+        }
+    }
+
+    pub fn debug(&mut self, msg: String) {
+        self.debug = msg + "\n";
+    }
+
+    pub fn push_debug(&mut self, msg: &str) {
+        self.debug += msg;
+        self.debug += "\n";
+    }
+
+    pub fn batch_debug(&mut self, msgs: &Vec<String>) {
+        for msg in msgs {
+            self.debug += msg;
+            self.debug += " ";
+        }
+        self.debug += "\n";
+    }
+}
 
 impl Drop for CleanUp {
     fn drop(&mut self) {
@@ -45,5 +67,6 @@ impl Drop for CleanUp {
         stdout.execute(cursor::Show).expect("Failed to show cursor.");
         stdout.execute(terminal::LeaveAlternateScreen).expect("Failed to leave alternate screen.");
         terminal::disable_raw_mode().expect("Failed to disable raw mode.");
+        if Self::DEBUG { eprint!("{}", self.debug); }
     }
 }
