@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    network::{get_stations, get_networks, get_connection_state, connect, disconnect, Result, Error},
+    network::{get_stations, get_networks, get_connection_state, connect, disconnect, scan, Result, Error},
     thread_pool::ThreadPool,
     network::ConnectionState,
     setup::CleanUp,
@@ -18,6 +18,7 @@ pub enum CommandInput {
     GetConnectionState,
     Connect(String),
     Disconnect,
+    Scan,
 }
 
 impl fmt::Display for CommandInput {
@@ -28,6 +29,7 @@ impl fmt::Display for CommandInput {
             Self::GetConnectionState => format!("Get connection state"),
             Self::Connect(network) => format!("Connect to {}", network),
             Self::Disconnect => format!("Disconnect"),
+            Self::Scan => format!("Scan"),
         })
     }
 }
@@ -38,6 +40,7 @@ pub enum CommandOutput {
     GetConnectionState(ConnectionState),
     Connect,
     Disconnect,
+    Scan,
 }
 
 pub struct CommandManager {
@@ -53,10 +56,6 @@ pub struct NetworkData {
     pub station: Option<String>,
     pub connection_state: Option<ConnectionState>,
     pub networks: Vec<String>,
-}
-
-fn sub(x: u16, y: u16) -> u16 {
-    x.checked_sub(y).unwrap_or(0)
 }
 
 impl CommandManager {
@@ -137,6 +136,18 @@ impl CommandManager {
                         None
                     }
                 },
+                CommandInput::Scan => {
+                    if let Some(ref station) = network_data.station {
+                        self.blocked |= blocking;
+                        let id = scan(station, &mut self.command_pool);
+                        if let Some(id) = id {
+                            self.running_commands.push_back((command, id));
+                        }
+                        id
+                    } else {
+                        None
+                    }
+                },
             }
         } else {
             None
@@ -197,7 +208,7 @@ impl CommandManager {
             let (_, id) = self.running_commands[i];
             if let None = self.command_pool.threads[id] {
                 if thread_rows.current_row >= i as u16 {
-                    thread_rows.current_row = sub(thread_rows.current_row, 1);
+                    thread_rows.current_row = thread_rows.current_row.saturating_sub(1);
                 }
                 self.running_commands.remove(i);
             } else {
@@ -234,7 +245,7 @@ impl CommandManager {
                     }
 
                     if networks.len() != 0 && row_data.current_row >= networks.len() as u16 {
-                        row_data.current_row = sub(networks.len() as u16, 1);
+                        row_data.current_row = (networks.len() as u16).saturating_sub(1);
                         row_data.current_first_row = u16::min(row_data.current_row, row_data.current_first_row);
                     }
 
@@ -265,7 +276,7 @@ impl CommandManager {
                     self.network_data.connection_state = Some(ConnectionState::Connected);
                     self.enqueue_command(CommandInput::GetNetworks, false);
                     draw_screen = true;
-                }
+                },
                 CommandOutput::Disconnect => {
                     if CleanUp::DEBUG {
                         let msg = format!("{}Disconnect", blocked_prefix);
@@ -276,7 +287,14 @@ impl CommandManager {
                     self.network_data.connection_state = Some(ConnectionState::Disconnected);
                     self.enqueue_command(CommandInput::GetNetworks, false);
                     draw_screen = true;
-                }
+                },
+                CommandOutput::Scan => {
+                    if CleanUp::DEBUG {
+                        let msg = format!("{}Scan", blocked_prefix);
+                        clean_up.push_debug(&msg);
+                        debug(app_debug, msg);
+                    }
+                },
             };
         };
 

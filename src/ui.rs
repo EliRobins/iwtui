@@ -24,10 +24,6 @@ const HELP_MENU_COLOR:   Color = Color::Yellow;
 const BORDER_COLOR:      Color = Color::White;
 const DEBUG_COLOR:       Color = Color::Green;
 
-fn sub(x: u16, y: u16) -> u16 {
-    x.checked_sub(y).unwrap_or(0)
-}
-
 fn draw_networks(stdout: &Stdout, rect: Rect, row_data: &RowData, network_data: &NetworkData) -> io::Result<()> {
     if network_data.networks.len() == 0 {
         return Ok(());
@@ -79,11 +75,11 @@ pub fn draw_screen(mut stdout: &Stdout, app: &mut App) -> io::Result<()> {
     let row_data = &mut app.row_data;
     let network_data = &app.command_manager.network_data;
 
-    let main_rect = Rect::from_corner_coords((1, 0), (sub(size.0, 1), sub(size.1, 2)), Padding::Sides { top: 0, bottom: 0, left: 0, right: 1 }, BorderStyle::Rounded);
+    let main_rect = Rect::from_corner_coords((1, 0), (size.0.saturating_sub(2), size.1.saturating_sub(2)), Padding::Sides { top: 0, bottom: 0, left: 0, right: 1 }, BorderStyle::Rounded);
     row_data.num_visible_rows = main_rect.height - 4;
     main_rect.draw_border(stdout, BORDER_COLOR)?;
     main_rect.draw_line(stdout, Direction::Horizontal, 1, BORDER_COLOR)?;
-    main_rect.draw_line_between(stdout, Direction::Vertical, 4, (2, sub(main_rect.height, 2)), BORDER_COLOR)?;
+    main_rect.draw_line_between(stdout, Direction::Vertical, 4, (2, main_rect.height.saturating_sub(2)), BORDER_COLOR)?;
     main_rect.draw_text(stdout, "Available Networks", 7, 0, Some(HEADER_COLOR), None)?;
 
     let screen = Rect::screen()?;
@@ -103,7 +99,7 @@ pub fn draw_screen(mut stdout: &Stdout, app: &mut App) -> io::Result<()> {
 
     draw_networks(stdout, main_rect, row_data, network_data)?;
 
-    let helper_rect = Rect::from_corner_coords((1, sub(size.1, 1)), (sub(size.0, 1), sub(size.1, 1)), Padding::Split(1, 0), BorderStyle::Rounded);
+    let helper_rect = Rect::from_corner_coords((1, size.1.saturating_sub(1)), (size.0.saturating_sub(1), size.1.saturating_sub(1)), Padding::Split(1, 0), BorderStyle::Rounded);
     helper_rect.draw_centered_text_unbordered(stdout, "Help: <?>", 0, Some(HELPER_COLOR), None)?;
     if let Some(ref text) = app.debug {
         helper_rect.draw_text_unbordered(stdout, text, 0, 0, Some(DEBUG_COLOR), None)?;
@@ -111,7 +107,7 @@ pub fn draw_screen(mut stdout: &Stdout, app: &mut App) -> io::Result<()> {
 
     match &app.current_menu {
         Menu::Networks => {},
-        Menu::PasswordPrompt(password_text) => {
+        Menu::PasswordPrompt(_password_text) => {
             
         },
         Menu::Help => {

@@ -38,10 +38,6 @@ pub struct Rect {
     pub style: BorderStyle,
 }
 
-fn sub(x: u16, y: u16) -> u16 {
-    x.checked_sub(y).unwrap_or(0)
-}
-
 #[allow(dead_code)]
 impl Rect {
     pub fn new(x: u16, y: u16, width: u16, height: u16, padding: Padding, style: BorderStyle) -> Self {
@@ -53,7 +49,7 @@ impl Rect {
     }
 
     pub fn from_center(center: (u16, u16), width: u16, height: u16, padding: Padding, style: BorderStyle) -> Self {
-        Self::new(sub(center.0, width / 2), sub(center.1, height / 2), width, height, padding, style)
+        Self::new(center.0.saturating_sub(width / 2), center.1.saturating_sub(height / 2), width, height, padding, style)
     }
 
     pub fn screen() -> io::Result<Self> {
@@ -62,7 +58,7 @@ impl Rect {
     }
 
     pub fn get_center(&self) -> (u16, u16) {
-        (self.x + sub(self.width, 1) / 2, self.y + sub(self.height, 1) / 2)
+        (self.x + self.width.saturating_sub(1) / 2, self.y + self.height.saturating_sub(1) / 2)
     }
 
     fn screen_bounded_move(mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
@@ -74,7 +70,7 @@ impl Rect {
     }
 
     fn bounded_move(&self, mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
-        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
+        let (corrected_width, corrected_height) = (self.width.saturating_sub(1), self.height.saturating_sub(1));
 
         let on_screen = x > 0 && x < size.0 && y > 0 && y < size.1;
         let inside_rect = match self.padding {
@@ -91,7 +87,7 @@ impl Rect {
     }
 
     fn bounded_move_unpadded(&self, mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
-        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
+        let (corrected_width, corrected_height) = (self.width.saturating_sub(1), self.height.saturating_sub(1));
 
         let on_screen = x > 0 && x < size.0 && y > 0 && y < size.1;
         let inside_rect = x > self.x && x < self.x + corrected_width && y > self.y && y < self.y + corrected_height;
@@ -104,7 +100,7 @@ impl Rect {
     }
 
     fn bounded_move_unbordered(&self, mut stdout: &Stdout, size: &(u16, u16), x: u16, y: u16) -> io::Result<bool> {
-        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
+        let (corrected_width, corrected_height) = (self.width.saturating_sub(1), self.height.saturating_sub(1));
 
         let on_screen = x < size.0 && y < size.1;
         let inside_rect = x >= self.x && x <= self.x + corrected_width && y >= self.y && y <= self.y + corrected_height;
@@ -118,7 +114,7 @@ impl Rect {
 
     pub fn draw_line(&self, mut stdout: &Stdout, direction: Direction, relative_coord: u16, color: Color) -> io::Result<()> {
         let size = terminal::size()?;
-        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
+        let (corrected_width, corrected_height) = (self.width.saturating_sub(1), self.height.saturating_sub(1));
 
         match direction {
             Direction::Horizontal => {
@@ -207,7 +203,7 @@ impl Rect {
 
     pub fn fill_unpadded(&self, mut stdout: &Stdout, bg: Option<Color>) -> io::Result<()> {
         let size = terminal::size()?;
-        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
+        let (corrected_width, corrected_height) = (self.width.saturating_sub(1), self.height.saturating_sub(1));
 
         for x in self.x + 1 .. self.x + corrected_width {
             for y in self.y + 1 .. self.y + corrected_height {
@@ -250,7 +246,7 @@ impl Rect {
 
     pub fn highlight_row(&self, mut stdout: &Stdout, relative_row: u16, bg: Color) -> io::Result<()> {
         let size = terminal::size()?;
-        let corrected_width = sub(self.width, 1);
+        let corrected_width = self.width.saturating_sub(1);
 
         let y = self.y + relative_row + 1;
         let starting_x = self.x + 1;
@@ -267,7 +263,7 @@ impl Rect {
 
     pub fn highlight_row_padded(&self, mut stdout: &Stdout, relative_row: u16, bg: Color) -> io::Result<()> {
         let size = terminal::size()?;
-        let corrected_width = sub(self.width, 1);
+        let corrected_width = self.width.saturating_sub(1);
 
         let y = self.y + relative_row + 1 + match self.padding {
             Padding::All(p) => p,
@@ -457,7 +453,7 @@ impl Rect {
         let chars: Vec<char> = text.chars().collect();
         let length = chars.len() as u16;
 
-        let (x, y) = (self.x + sub(self.width, length) / 2, self.y + relative_y + 1);
+        let (x, y) = (self.x + self.width.saturating_sub(length) / 2, self.y + relative_y + 1);
 
         for i in 0..self.width {
             if let Some(char) = chars.get(i as usize) {
@@ -522,7 +518,7 @@ impl Rect {
             return Ok(());
         }
 
-        let (corrected_width, corrected_height) = (sub(self.width, 1), sub(self.height, 1));
+        let (corrected_width, corrected_height) = (self.width.saturating_sub(1), self.height.saturating_sub(1));
 
         if Self::screen_bounded_move(stdout, &size, self.x, self.y)? {
             match self.style {

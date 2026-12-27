@@ -6,10 +6,6 @@ use crate::{
     setup::setup_networks,
 };
 
-fn sub(x: u16, y: u16) -> u16 {
-    x.checked_sub(y).unwrap_or(0)
-}
-
 pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
     let mut should_quit = false;
     let row_data = &mut app.row_data;
@@ -29,7 +25,7 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
                     }
                 },
                 KeyCode::Char('j') | KeyCode::Down => {
-                    if row_data.current_row < u16::MAX && row_data.current_row < sub(network_data.networks.len() as u16, 1) {
+                    if row_data.current_row < u16::MAX && row_data.current_row < (network_data.networks.len() as u16).saturating_sub(1) {
                         if row_data.current_first_row + row_data.num_visible_rows == row_data.current_row + 1 {
                             row_data.current_first_row += 1;
                         }
@@ -50,6 +46,9 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
                 },
                 KeyCode::Char('r') => {
                     setup_networks(&mut app.command_manager)
+                },
+                KeyCode::Char('s') => {
+                    app.command_manager.enqueue_command(CommandInput::Scan, false);
                 },
                 KeyCode::Char('?') => {
                     app.current_menu = Menu::Help;
@@ -85,7 +84,7 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
                     }
                 },
                 KeyCode::Char('j') | KeyCode::Down => {
-                    if thread_rows.current_row < u16::MAX && thread_rows.current_row < sub(app.command_manager.get_thread_summary().len() as u16, 1) {
+                    if thread_rows.current_row < u16::MAX && thread_rows.current_row < (app.command_manager.get_thread_summary().len() as u16).saturating_sub(1) {
                         if thread_rows.current_first_row + thread_rows.num_visible_rows == thread_rows.current_row + 1 {
                             thread_rows.current_first_row += 1;
                         }

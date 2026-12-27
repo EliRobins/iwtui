@@ -150,3 +150,13 @@ pub fn disconnect(station: &str, thread_pool: &mut ResultPool) -> Option<usize> 
     });
     id
 }
+
+pub fn scan(station: &str, thread_pool: &mut ResultPool) -> Option<usize> {
+    let mut iwctl = Command::new("iwctl");
+    iwctl.args(["station", station, "scan", "on"]);
+    let id = thread_pool.spawn(move || {
+        iwctl.output().map_err(|_| Error::FailedToRunDisconnect)?;
+        Ok(CommandOutput::Scan)
+    });
+    id
+}
