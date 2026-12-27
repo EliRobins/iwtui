@@ -14,7 +14,7 @@ use crate::{
 
 use std::{
     time::Duration,
-    io::{self, ErrorKind},
+    io,
 };
 
 use crossterm::event::{self, poll, Event};
@@ -32,7 +32,7 @@ fn main() -> io::Result<()> {
 
     draw_screen(&stdout, &mut app)?;
     loop {
-        if app.command_manager.handle_finished_threads(&mut app.row_data, &mut app.thread_rows, &mut app.debug, &mut clean_up).map_err(|e| io::Error::new(ErrorKind::Other, e))? {
+        if app.command_manager.handle_finished_threads(&mut app.row_data, &mut app.thread_rows, &mut app.debug, &mut clean_up).map_err(io::Error::other)? {
             draw_screen(&stdout, &mut app)?;
         }
 

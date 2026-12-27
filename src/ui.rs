@@ -25,7 +25,7 @@ const BORDER_COLOR:      Color = Color::White;
 const DEBUG_COLOR:       Color = Color::Green;
 
 fn draw_networks(stdout: &Stdout, rect: Rect, row_data: &RowData, network_data: &NetworkData) -> io::Result<()> {
-    if network_data.networks.len() == 0 {
+    if network_data.networks.is_empty() {
         return Ok(());
     }
 
@@ -46,8 +46,8 @@ fn draw_networks(stdout: &Stdout, rect: Rect, row_data: &RowData, network_data: 
     Ok(())
 }
 
-fn draw_threads(stdout: &Stdout, rect: Rect, row_data: &RowData, threads: &Vec<String>) -> io::Result<()> {
-    if threads.len() == 0 {
+fn draw_threads(stdout: &Stdout, rect: Rect, row_data: &RowData, threads: &[String]) -> io::Result<()> {
+    if threads.is_empty() {
         return Ok(());
     }
 

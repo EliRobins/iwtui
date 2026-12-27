@@ -24,12 +24,12 @@ pub enum CommandInput {
 impl fmt::Display for CommandInput {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", match self {
-            Self::GetStations => format!("Get stations"),
-            Self::GetNetworks => format!("Get networks"),
-            Self::GetConnectionState => format!("Get connection state"),
+            Self::GetStations => "Get stations".to_string(),
+            Self::GetNetworks => "Get networks".to_string(),
+            Self::GetConnectionState => "Get connection state".to_string(),
             Self::Connect(network) => format!("Connect to {}", network),
-            Self::Disconnect => format!("Disconnect"),
-            Self::Scan => format!("Scan"),
+            Self::Disconnect => "Disconnect".to_string(),
+            Self::Scan => "Scan".to_string(),
         })
     }
 }
@@ -78,7 +78,7 @@ impl CommandManager {
     pub fn dequeue_command(&mut self) -> Option<usize> {
         let network_data = &mut self.network_data;
 
-        let result = if let Some((command, blocking)) = self.command_queue.pop_front() {
+        if let Some((command, blocking)) = self.command_queue.pop_front() {
             match command {
                 CommandInput::GetStations => {
                     self.blocked |= blocking;
@@ -151,9 +151,7 @@ impl CommandManager {
             }
         } else {
             None
-        };
-
-        result
+        }
     }
 
     pub fn dequeue_nonblocking_commands(&mut self) -> Vec<Option<usize>> {
@@ -172,11 +170,9 @@ impl CommandManager {
         let mut finished_count = 0;
 
         for i in 0..command_pool.capacity {
-            if let Some(ref thread)= command_pool.threads[i] {
-                if thread.is_finished() {
-                    finished_outputs.push(command_pool.join(i).map_err(|_| Error::ThreadError)?.expect("thread that exists and is finished actually doesn't exist")?);
-                    finished_count += 1;
-                }
+            if let Some(ref thread)= command_pool.threads[i] && thread.is_finished() {
+                finished_outputs.push(command_pool.join(i).map_err(|_| Error::Thread)?.expect("thread that exists and is finished actually doesn't exist")?);
+                finished_count += 1;
             }
         }
 
@@ -206,7 +202,7 @@ impl CommandManager {
         let mut i = 0;
         while i < self.running_commands.len() {
             let (_, id) = self.running_commands[i];
-            if let None = self.command_pool.threads[id] {
+            if self.command_pool.threads[id].is_none() {
                 if thread_rows.current_row >= i as u16 {
                     thread_rows.current_row = thread_rows.current_row.saturating_sub(1);
                 }
@@ -220,12 +216,11 @@ impl CommandManager {
             self.blocked = false;
             match value {
                 CommandOutput::GetStations(stations) => {
-                    let stations = stations;
                     if CleanUp::DEBUG {
                         let mut msgs: Vec<String> = Vec::new();
                         msgs.push(format!("{}Get Stations:", blocked_prefix));
                         for station in &stations {
-                            msgs.push(format!("{}", station));
+                            msgs.push(station.to_string());
                         }
                         clean_up.batch_debug(&msgs);
                         batch_debug(app_debug, &msgs);
@@ -238,13 +233,13 @@ impl CommandManager {
                         let mut msgs: Vec<String> = Vec::new();
                         msgs.push(format!("{}Get Networks:", blocked_prefix));
                         for network in &networks {
-                            msgs.push(format!("{}", network));
+                            msgs.push(network.to_string());
                         }
                         clean_up.batch_debug(&msgs);
                         batch_debug(app_debug, &msgs);
                     }
 
-                    if networks.len() != 0 && row_data.current_row >= networks.len() as u16 {
+                    if !networks.is_empty() && row_data.current_row >= networks.len() as u16 {
                         row_data.current_row = (networks.len() as u16).saturating_sub(1);
                         row_data.current_first_row = u16::min(row_data.current_row, row_data.current_first_row);
                     }
@@ -310,7 +305,7 @@ fn debug(app_debug: &mut Option<String>, msg: String) {
     *app_debug = Some(msg);
 }
 
-fn batch_debug(app_debug: &mut Option<String>, msgs: &Vec<String>) {
+fn batch_debug(app_debug: &mut Option<String>, msgs: &[String]) {
     *app_debug = Some(String::new());
     for msg in msgs {
         if let Some(ref mut debug) = *app_debug {

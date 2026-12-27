@@ -33,14 +33,12 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
                     }
                 },
                 KeyCode::Enter => {
-                    if let Some(connection_state) = network_data.connection_state {
-                        if network_data.networks.len() != 0 {
-                            if connection_state != ConnectionState::Connected || row_data.current_row != 0 { // checking if we're already connected to the highlighted network
-                                let network = network_data.networks[row_data.current_row as usize].clone();
-                                app.command_manager.enqueue_command(CommandInput::Connect(network), false);
-                            } else {
-                                app.command_manager.enqueue_command(CommandInput::Disconnect, false);
-                            }
+                    if let Some(connection_state) = network_data.connection_state && !network_data.networks.is_empty() {
+                        if connection_state != ConnectionState::Connected || row_data.current_row != 0 { // checking if we're already connected to the highlighted network
+                            let network = network_data.networks[row_data.current_row as usize].clone();
+                            app.command_manager.enqueue_command(CommandInput::Connect(network), false);
+                        } else {
+                            app.command_manager.enqueue_command(CommandInput::Disconnect, false);
                         }
                     }
                 },
@@ -62,6 +60,7 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
                 _ => {},
             }
         },
+
         Menu::Help => {
             match key_code {
                 KeyCode::Char('q') | KeyCode::Esc | KeyCode::Char('?') => {
@@ -70,6 +69,7 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
                 _ => {},
             }
         },
+
         Menu::ThreadManager => {
             match key_code {
                 KeyCode::Char('q') | KeyCode::Esc | KeyCode::Char('o') => {
@@ -98,9 +98,10 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
             }
             
         },
+
         Menu::PasswordPrompt(ref mut password_text) => {
             match key_code {
-                KeyCode::Char('q') | KeyCode::Esc => {
+                KeyCode::Esc => {
                     app.current_menu = Menu::Networks;
                 },
                 KeyCode::Char(char) => {
@@ -115,6 +116,7 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
             }
         },
     };
+
     should_quit
 }
 

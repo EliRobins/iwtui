@@ -52,7 +52,7 @@ impl CleanUp {
         self.debug += "\n";
     }
 
-    pub fn batch_debug(&mut self, msgs: &Vec<String>) {
+    pub fn batch_debug(&mut self, msgs: &[String]) {
         for msg in msgs {
             self.debug += msg;
             self.debug += " ";
