@@ -53,7 +53,7 @@ impl fmt::Display for Location {
 #[derive(Debug, PartialEq, Eq, Copy, Clone, Hash)]
 pub enum Error {
     CommandFailed(Location),
-    InvalidUTF8(Location),
+    InvalidUtf8(Location),
     ParsingFailed(Location),
     Thread,
 }
@@ -64,7 +64,7 @@ impl fmt::Display for Error {
         fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
             let text = match self {
                 Self::CommandFailed(location) => format!("iwctl failed at {}", location),
-                Self::InvalidUTF8(location) => format!("iwctl outputted invalid utf8 at {}", location),
+                Self::InvalidUtf8(location) => format!("iwctl outputted invalid utf8 at {}", location),
                 Self::ParsingFailed(location) => format!("parsing failed at {}", location),
                 Self::Thread => "thread error".to_string(),
             };
@@ -101,7 +101,7 @@ pub fn get_stations(thread_pool: &mut ResultPool) -> Option<usize> {
     iwctl.args(["device", "list"]);
     thread_pool.spawn(move || {
         let output_bytes = iwctl.output().map_err(|_| Error::CommandFailed(GetStations))?.stdout;
-        let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(GetStations))?;
+        let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUtf8(GetStations))?;
         let devices_lines = output_string.lines().skip(4).map(str::to_string);
         let powered_devices_lines = devices_lines.filter(|line| words(line).nth(3) == Some("on"));
         let powered_stations_lines = powered_devices_lines.filter(|line| words(line).nth(5) == Some("station"));
@@ -118,7 +118,7 @@ pub fn get_networks(station: &str, connection_state: ConnectionState, thread_poo
     iwctl.args(["station", station, "get-networks"]);
     thread_pool.spawn(move || {
         let output_bytes = iwctl.output().map_err(|_| Error::CommandFailed(GetNetworks))?.stdout;
-        let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(GetNetworks))?;
+        let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUtf8(GetNetworks))?;
         let mut network_lines = output_string.lines().skip(4).filter(|s| !s.is_empty()).map(str::to_string);
         let first_line = network_lines.next().ok_or(Error::ParsingFailed(GetNetworks))?;
         let first_network_option = match connection_state {
@@ -139,7 +139,7 @@ pub fn get_connection_state(station: &str, thread_pool: &mut ResultPool) -> Opti
     iwctl.args(["station", station, "show"]);
     thread_pool.spawn(move || {
         let output_bytes = iwctl.output().map_err(|_| Error::CommandFailed(GetConnectionState))?.stdout;
-        let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(GetConnectionState))?;
+        let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUtf8(GetConnectionState))?;
         let mut output_lines = output_string.lines().skip(4).map(str::to_string);
         output_lines.next();
         let connection_state_line = output_lines.next().ok_or(Error::ParsingFailed(GetConnectionState))?;
@@ -154,11 +154,27 @@ pub fn get_connection_state(station: &str, thread_pool: &mut ResultPool) -> Opti
 
 pub fn connect(station: &str, network: &str, thread_pool: &mut ResultPool) -> Option<usize> {
     use Location::Connect;
+    use std::io::Read;
 
     let mut iwctl = Command::new("iwctl");
     iwctl.args(["station", station, "connect", network]);
     thread_pool.spawn(move || {
-        iwctl.output().map_err(|_| Error::CommandFailed(Connect))?;
+        let mut iwctl_handle = iwctl.spawn().map_err(|_| Error::CommandFailed(Connect))?;
+
+        while let Ok(None) = iwctl_handle.try_wait() {
+            let stdout = iwctl_handle.stdout.take();
+            let mut buf: Vec<u8> = Vec::new();
+
+            let is_empty = stdout.map(move |mut child_stdout| {
+                let _ = child_stdout.read_to_end(&mut buf);
+                buf.is_empty()
+            }).unwrap_or(true);
+
+            if !is_empty {
+                
+            }
+        }
+
         Ok(CommandOutput::Connect)
     })
 }

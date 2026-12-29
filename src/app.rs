@@ -1,12 +1,14 @@
 use crossterm::event::KeyCode;
 
-use crate::{
-    network::ConnectionState,
-    command_manager::{CommandInput, CommandManager},
-    setup::setup_networks,
-};
+use crate::command_manager::CommandManager;
 
 pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
+    use crate::{
+        network::ConnectionState,
+        command_manager::{CommandInput, BlockingState},
+        setup::setup_networks,
+    };
+
     let mut should_quit = false;
     let row_data = &mut app.row_data;
     let thread_rows = &mut app.thread_rows;
@@ -36,9 +38,9 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
                     if let Some(connection_state) = network_data.connection_state && !network_data.networks.is_empty() {
                         if connection_state != ConnectionState::Connected || row_data.current_row != 0 { // checking if we're already connected to the highlighted network
                             let network = network_data.networks[row_data.current_row as usize].clone();
-                            app.command_manager.enqueue_command(CommandInput::Connect(network), false);
+                            app.command_manager.enqueue_command(CommandInput::Connect(network), BlockingState::Nonblocking);
                         } else {
-                            app.command_manager.enqueue_command(CommandInput::Disconnect, false);
+                            app.command_manager.enqueue_command(CommandInput::Disconnect, BlockingState::Nonblocking);
                         }
                     }
                 },
@@ -46,7 +48,7 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
                     setup_networks(&mut app.command_manager)
                 },
                 KeyCode::Char('s') => {
-                    app.command_manager.enqueue_command(CommandInput::Scan, false);
+                    app.command_manager.enqueue_command(CommandInput::Scan, BlockingState::Nonblocking);
                 },
                 KeyCode::Char('?') => {
                     app.current_menu = Menu::Help;
@@ -111,6 +113,9 @@ pub fn process_keypress(key_code: KeyCode, app: &mut App) -> bool {
                 KeyCode::Backspace => {
                     password_text.pop();
                     app.debug = Some(password_text.clone());
+                }
+                KeyCode::Enter => {
+                    todo!("Implement password entering");
                 }
                 _ => {},
             }

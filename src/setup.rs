@@ -5,7 +5,7 @@ use crossterm::{
     terminal, cursor, ExecutableCommand,
 };
 
-use crate::command_manager::{CommandManager, CommandInput};
+use crate::command_manager::{CommandManager, CommandInput, BlockingState};
 
 pub fn setup_terminal(mut stdout: &Stdout) -> io::Result<()> {
     terminal::enable_raw_mode()?;
@@ -21,9 +21,9 @@ pub fn setup_styles(mut stdout: &Stdout) -> io::Result<()> {
 }
 
 pub fn setup_networks(command_manager: &mut CommandManager) {
-    command_manager.enqueue_command(CommandInput::GetStations, true);
-    command_manager.enqueue_command(CommandInput::GetConnectionState, true);
-    command_manager.enqueue_command(CommandInput::GetNetworks, true);
+    command_manager.enqueue_command(CommandInput::GetStations, BlockingState::Blocking);
+    command_manager.enqueue_command(CommandInput::GetConnectionState, BlockingState::Blocking);
+    command_manager.enqueue_command(CommandInput::GetNetworks, BlockingState::Blocking);
 }
 
 pub struct CleanUp {

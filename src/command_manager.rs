@@ -3,6 +3,12 @@ use std::{
     fmt,
 };
 
+#[derive(Copy, Clone, Hash, PartialEq, Eq, Debug)]
+pub enum BlockingState {
+    Blocking,
+    Nonblocking,
+}
+
 use crate::{
     network::{get_stations, get_networks, get_connection_state, connect, disconnect, scan, Result, Error},
     thread_pool::ThreadPool,
@@ -11,7 +17,7 @@ use crate::{
     app::RowData,
 };
 
-#[derive(Clone)]
+#[derive(Clone, Hash, PartialEq, Eq, Debug)]
 pub enum CommandInput {
     GetStations,
     GetNetworks,
@@ -44,7 +50,7 @@ pub enum CommandOutput {
 }
 
 pub struct CommandManager {
-    pub command_queue: VecDeque<(CommandInput, bool)>,
+    pub command_queue: VecDeque<(CommandInput, BlockingState)>,
     pub command_pool: ThreadPool<Result<CommandOutput>>,
     pub running_commands: VecDeque<(CommandInput, usize)>,
     pub network_data: NetworkData,
@@ -71,17 +77,17 @@ impl CommandManager {
         }
     }
 
-    pub fn enqueue_command(&mut self, command: CommandInput, blocking: bool) {
-        self.command_queue.push_back((command, blocking));
+    pub fn enqueue_command(&mut self, command: CommandInput, blocking_state: BlockingState) {
+        self.command_queue.push_back((command, blocking_state));
     }
 
     pub fn dequeue_command(&mut self) -> Option<usize> {
         let network_data = &mut self.network_data;
 
-        if let Some((command, blocking)) = self.command_queue.pop_front() {
+        if let Some((command, blocking_state)) = self.command_queue.pop_front() {
             match command {
                 CommandInput::GetStations => {
-                    self.blocked |= blocking;
+                    self.blocked |= blocking_state == BlockingState::Blocking;
                     let id = get_stations(&mut self.command_pool);
                     if let Some(id) = id {
                         self.running_commands.push_back((command, id));
@@ -90,7 +96,7 @@ impl CommandManager {
                 },
                 CommandInput::GetNetworks => {
                     if let (Some(station), Some(connection_state)) = (&network_data.station, network_data.connection_state) {
-                        self.blocked |= blocking;
+                        self.blocked |= blocking_state == BlockingState::Blocking;
                         let id = get_networks(station, connection_state, &mut self.command_pool);
                         if let Some(id) = id {
                             self.running_commands.push_back((command, id));
@@ -102,7 +108,7 @@ impl CommandManager {
                 },
                 CommandInput::GetConnectionState => {
                     if let Some(ref station) = network_data.station {
-                        self.blocked |= blocking;
+                        self.blocked |= blocking_state == BlockingState::Blocking;
                         let id = get_connection_state(station, &mut self.command_pool);
                         if let Some(id) = id {
                             self.running_commands.push_back((command, id));
@@ -114,7 +120,7 @@ impl CommandManager {
                 },
                 CommandInput::Connect(ref network) => {
                     if let Some(ref station) = network_data.station {
-                        self.blocked |= blocking;
+                        self.blocked |= blocking_state == BlockingState::Blocking;
                         let id = connect(station, network, &mut self.command_pool);
                         if let Some(id) = id {
                             self.running_commands.push_back((command, id));
@@ -126,7 +132,7 @@ impl CommandManager {
                 },
                 CommandInput::Disconnect => {
                     if let Some(ref station) = network_data.station {
-                        self.blocked |= blocking;
+                        self.blocked |= blocking_state == BlockingState::Blocking;
                         let id = disconnect(station, &mut self.command_pool);
                         if let Some(id) = id {
                             self.running_commands.push_back((command, id));
@@ -138,7 +144,7 @@ impl CommandManager {
                 },
                 CommandInput::Scan => {
                     if let Some(ref station) = network_data.station {
-                        self.blocked |= blocking;
+                        self.blocked |= blocking_state == BlockingState::Blocking;
                         let id = scan(station, &mut self.command_pool);
                         if let Some(id) = id {
                             self.running_commands.push_back((command, id));
@@ -157,7 +163,7 @@ impl CommandManager {
     pub fn dequeue_nonblocking_commands(&mut self) -> Vec<Option<usize>> {
         let mut ids = Vec::new();
 
-        while let Some((_, false)) = self.command_queue.front() {
+        while let Some((_, BlockingState::Nonblocking)) = self.command_queue.front() {
             ids.push(self.dequeue_command());
         }
 
@@ -269,7 +275,7 @@ impl CommandManager {
                     row_data.current_first_row = 0;
 
                     self.network_data.connection_state = Some(ConnectionState::Connected);
-                    self.enqueue_command(CommandInput::GetNetworks, false);
+                    self.enqueue_command(CommandInput::GetNetworks, BlockingState::Nonblocking);
                     draw_screen = true;
                 },
                 CommandOutput::Disconnect => {
@@ -280,7 +286,7 @@ impl CommandManager {
                     }
 
                     self.network_data.connection_state = Some(ConnectionState::Disconnected);
-                    self.enqueue_command(CommandInput::GetNetworks, false);
+                    self.enqueue_command(CommandInput::GetNetworks, BlockingState::Nonblocking);
                     draw_screen = true;
                 },
                 CommandOutput::Scan => {
